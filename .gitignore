@@ -1,0 +1,19 @@
+# local lab config
+.env
+
+# sandbox/local docker client config
+.dockercfg/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# django artifacts (baked into the image, not tracked)
+app/staticfiles/
+app/media/
+app/**/migrations/*.pyc
+
+# debug scratch files
+.dbg_*

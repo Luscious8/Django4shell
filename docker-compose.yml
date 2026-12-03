@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: d4s-db
+    environment:
+      POSTGRES_DB: geoportal
+      POSTGRES_USER: geoportal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geoportal_dev_pw}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geoportal -d geoportal"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks: [d4s]
+
+  app:
+    build:
+      context: ./app
+      args:
+        DJANGO_VERSION: ${DJANGO_VERSION:-5.2.17}
+    container_name: d4s-app
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-insecure-key-change-me}
+      DJANGO_ALLOWED_HOSTS: "*"
+      POSTGRES_HOST: db
+      POSTGRES_DB: geoportal
+      POSTGRES_USER: geoportal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-geoportal_dev_pw}
+      PORTAL_ADMIN_USER: ${PORTAL_ADMIN_USER:-analyst}
+      PORTAL_ADMIN_PASSWORD: ${PORTAL_ADMIN_PASSWORD:-analyst}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+      # Aggressive worker recycling makes the .pth dropper fire quickly in the lab.
+      # This mirrors a very common real-world production setting.
+      GUNICORN_MAX_REQUESTS: ${GUNICORN_MAX_REQUESTS:-15}
+      ENABLE_INGEST_WORKER: ${ENABLE_INGEST_WORKER:-1}
+      INGEST_WORKER_INTERVAL: ${INGEST_WORKER_INTERVAL:-5}
+    # Lets a reverse-shell payload reach a listener on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [d4s]
+
+volumes:
+  pgdata:
+
+networks:
+  d4s:
+    driver: bridge
